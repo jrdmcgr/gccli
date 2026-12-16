@@ -51,10 +51,13 @@ CALENDAR COMMANDS
         --location <l>       Event location
         --attendees <emails> Attendees (comma-separated)
         --all-day            Create all-day event (use YYYY-MM-DD for start/end)
+        --meet               Add a Google Meet link (default when there are attendees)
+        --no-meet            Do not add a Google Meet link
 
   gccli <email> update <calendarId> <eventId> [options]
       Update an existing event.
-      Options: same as create (all optional)
+      Options: same as create (all optional). --meet adds a Meet link if the
+      event has none; update never adds one unless asked.
 
   gccli <email> delete <calendarId> <eventId>
       Delete an event.
@@ -279,6 +282,7 @@ async function handleEvent(account: string, args: string[]) {
 	console.log(`Start: ${event.start?.dateTime || event.start?.date || ""}`);
 	console.log(`End: ${event.end?.dateTime || event.end?.date || ""}`);
 	if (event.location) console.log(`Location: ${event.location}`);
+	if (event.hangoutLink) console.log(`Meet: ${event.hangoutLink}`);
 	if (event.description) console.log(`Description: ${event.description}`);
 	if (event.attendees && event.attendees.length > 0) {
 		console.log(`Attendees: ${event.attendees.map((a) => a.email).join(", ")}`);
@@ -298,6 +302,8 @@ async function handleCreate(account: string, args: string[]) {
 			end: { type: "string" },
 			attendees: { type: "string" },
 			"all-day": { type: "boolean" },
+			meet: { type: "boolean" },
+			"no-meet": { type: "boolean" },
 		},
 		allowPositionals: true,
 	});
@@ -307,6 +313,11 @@ async function handleCreate(account: string, args: string[]) {
 	if (!values.summary || !values.start || !values.end) {
 		error("Required: --summary, --start, --end");
 	}
+	if (values.meet && values["no-meet"]) error("Use --meet or --no-meet, not both");
+
+	const attendees = values.attendees?.split(",");
+	// Default: a timed event with attendees is a meeting, so it gets a Meet link.
+	const meet = values.meet ?? (!values["no-meet"] && !values["all-day"] && (attendees?.length ?? 0) > 0);
 
 	const event = await service.createEvent(account, calendarId, {
 		summary: values.summary,
@@ -314,12 +325,14 @@ async function handleCreate(account: string, args: string[]) {
 		location: values.location,
 		start: values.start,
 		end: values.end,
-		attendees: values.attendees?.split(","),
+		attendees,
 		allDay: values["all-day"],
+		meet,
 	});
 
 	console.log(`Created: ${event.id}`);
 	console.log(`Link: ${event.htmlLink}`);
+	if (event.hangoutLink) console.log(`Meet: ${event.hangoutLink}`);
 }
 
 async function handleUpdate(account: string, args: string[]) {
@@ -333,6 +346,8 @@ async function handleUpdate(account: string, args: string[]) {
 			end: { type: "string" },
 			attendees: { type: "string" },
 			"all-day": { type: "boolean" },
+			meet: { type: "boolean" },
+			"no-meet": { type: "boolean" },
 		},
 		allowPositionals: true,
 	});
@@ -349,9 +364,11 @@ async function handleUpdate(account: string, args: string[]) {
 		end: values.end,
 		attendees: values.attendees?.split(","),
 		allDay: values["all-day"],
+		meet: values.meet,
 	});
 
 	console.log(`Updated: ${event.id}`);
+	if (event.hangoutLink) console.log(`Meet: ${event.hangoutLink}`);
 }
 
 async function handleDelete(account: string, args: string[]) {

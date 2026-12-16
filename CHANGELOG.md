@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `create` adds a Google Meet link to timed events with attendees; `--meet` and `--no-meet` override
+- `update --meet` adds a Meet link to an event that has none
+- `create`, `update` and `event` print the Meet link
+
 ## [0.1.2] - 2025-12-12
 
 ### Fixed

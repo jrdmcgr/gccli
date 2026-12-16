@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { type calendar_v3, google } from "googleapis";
 import { AccountStorage } from "./account-storage.js";
@@ -10,6 +11,17 @@ type Calendar = calendar_v3.Schema$CalendarListEntry;
 export interface EventSearchResult {
 	events: CalendarEvent[];
 	nextPageToken?: string;
+}
+
+// Google creates a Meet link only when the request carries a createRequest
+// and the call sets conferenceDataVersion=1.
+function meetRequest(): calendar_v3.Schema$ConferenceData {
+	return {
+		createRequest: {
+			requestId: randomUUID(),
+			conferenceSolutionKey: { type: "hangoutsMeet" },
+		},
+	};
 }
 
 export class CalendarService {
@@ -135,6 +147,7 @@ export class CalendarService {
 			end: string;
 			attendees?: string[];
 			allDay?: boolean;
+			meet?: boolean;
 		},
 	): Promise<CalendarEvent> {
 		const calendar = this.getCalendarClient(email);
@@ -147,10 +160,12 @@ export class CalendarService {
 			end: event.allDay ? { date: event.end } : { dateTime: event.end },
 			attendees: event.attendees?.map((e) => ({ email: e })),
 		};
+		if (event.meet) eventBody.conferenceData = meetRequest();
 
 		const response = await calendar.events.insert({
 			calendarId,
 			requestBody: eventBody,
+			conferenceDataVersion: event.meet ? 1 : undefined,
 		});
 
 		return response.data;
@@ -168,6 +183,7 @@ export class CalendarService {
 			end?: string;
 			attendees?: string[];
 			allDay?: boolean;
+			meet?: boolean;
 		},
 	): Promise<CalendarEvent> {
 		const calendar = this.getCalendarClient(email);
@@ -191,11 +207,15 @@ export class CalendarService {
 		if (updates.attendees !== undefined) {
 			eventBody.attendees = updates.attendees.map((e) => ({ email: e }));
 		}
+		// Only request a Meet link when the event has no conference yet.
+		const addMeet = updates.meet === true && !existing.conferenceData;
+		if (addMeet) eventBody.conferenceData = meetRequest();
 
 		const response = await calendar.events.update({
 			calendarId,
 			eventId,
 			requestBody: eventBody,
+			conferenceDataVersion: addMeet ? 1 : undefined,
 		});
 
 		return response.data;

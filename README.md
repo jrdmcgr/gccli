@@ -103,6 +103,8 @@ Options:
 - `--location <l>` - Event location
 - `--attendees <emails>` - Attendees (comma-separated)
 - `--all-day` - Create all-day event (use YYYY-MM-DD for start/end)
+- `--meet` - Add a Google Meet link (default for timed events with attendees)
+- `--no-meet` - Do not add a Google Meet link
 
 Examples:
 ```bash
@@ -119,7 +121,7 @@ Update an existing event.
 gccli <email> update <calendarId> <eventId> [options]
 ```
 
-Options: same as create (all optional).
+Options: same as create (all optional). `--meet` adds a Meet link if the event has none; `update` never adds one unless asked.
 
 Example:
 ```bash
